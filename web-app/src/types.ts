@@ -441,10 +441,18 @@ export interface KilledProcess {
   name: string
 }
 
+/** Why the agent did not stop a process (agent/src/system.rs `SKIP_*`). */
+export type KillBloatSkipReason = 'protected' | 'not_running' | 'stop_failed' | 'still_running' | 'restarted'
+
+export interface SkippedProcess extends KilledProcess {
+  reason: KillBloatSkipReason
+}
+
 /** `POST /api/system/kill-bloat` — mirrors agent/src/system.rs::KillBloatResult. */
 export interface KillBloatResult {
+  /** Processes confirmed gone, with no new instance of their service. */
   killed: KilledProcess[]
-  skipped: KilledProcess[]
+  skipped: SkippedProcess[]
   freed_rss_kb: number
 }
 

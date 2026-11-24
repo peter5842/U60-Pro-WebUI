@@ -1064,8 +1064,9 @@ export const api = {
 
   // System
   top: () => get('/api/system/top').then((d) => d as unknown as ProcessListResult),
+  /** The agent waits up to ~8 s for the services to exit, so allow a longer timeout. */
   killBloat: () =>
-    post('/api/system/kill-bloat', { all: true }, { 'X-Confirm': 'true' }).then(
+    req('POST', '/api/system/kill-bloat', { all: true }, { 'X-Confirm': 'true' }, 30_000).then(
       (d) => d as unknown as KillBloatResult,
     ),
   restartAgent: () => post('/api/system/restart-agent', {}),

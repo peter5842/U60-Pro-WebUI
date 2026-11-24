@@ -87,8 +87,14 @@ is a route below — `scripts/check-api-contract.py` enforces both directions
 - **AT console is allowlisted** (`server.rs`): read-only commands only;
   `AT+CFUN`, `AT^…`, `AT+CMGD`, `AT$QCRMCALL`, `AT+CLCK`, `AT+CGDCONT=`,
   `AT+CGACT=` are blocked.
-- **kill-bloat only kills daemons that are safe to kill** — never the
-  `zte_topsw_daemon.conf` sync-barrier set (see SAFETY.md).
+- **kill-bloat only stops daemons that are safe to stop** — never the
+  `zte_topsw_daemon.conf` sync-barrier set (see SAFETY.md). A service with an
+  init script is stopped with `/etc/init.d/<name> stop` (procd would respawn a
+  signalled one; it is never disabled, so it starts again on boot); one without
+  gets SIGTERM. The agent then waits up to ~8 s and lists in `killed` only the
+  processes that exited with no new instance of their service. The rest are in
+  `skipped` with a `reason`: `protected`, `not_running`, `stop_failed`,
+  `still_running` or `restarted`.
 - **Destructive endpoints require `X-Confirm: true`** (`/api/device/reboot`,
   `/api/device/shutdown`).
 - **Login is rate-limited**: 5 failures per client IP arms a 30 s lockout.

@@ -22,8 +22,8 @@ Test hooks (not part of the agent API; the contract checker only reads /api/):
 
 Routes the mock answers *without* simulating any state (fire-and-forget; the
 request is still recorded): POST /api/device/reboot, /api/device/shutdown,
-/api/system/restart-agent, /api/system/kill-bloat (returns the bloat set but
-does not remove it from /api/system/top), PUT /api/usb/powerbank only mirrors
+/api/system/restart-agent, /api/system/kill-bloat (reports the bloat set as
+stopped but does not remove it from /api/system/top), PUT /api/usb/powerbank only mirrors
 the OTG flag, POST /api/at/send (canned replies), and PUT /api/router/dns
 (merged, not validated beyond shape).
 

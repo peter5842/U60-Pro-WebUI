@@ -1,11 +1,14 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::path::Path;
+use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use crate::cache::{Cached, Observed, Sample};
+use crate::process::BoundedCommand;
 use crate::util::MutexExt;
 
 /// Shortest window a CPU delta is computed over. Both `/api/cpu` and the
@@ -494,8 +497,17 @@ fn protected_daemons(path: &str) -> Result<HashSet<String>, String> {
     Ok(protected)
 }
 
+/// The allowlist entry for `name`, unless the live barrier protects it.
+fn allowlisted_service(name: &str, protected: &HashSet<String>) -> Option<&'static str> {
+    SAFE_OPTIONAL_DAEMONS
+        .iter()
+        .copied()
+        .find(|service| *service == name)
+        .filter(|service| !protected.contains(*service))
+}
+
 fn is_safe_optional_daemon(name: &str, protected: &HashSet<String>) -> bool {
-    SAFE_OPTIONAL_DAEMONS.contains(&name) && !protected.contains(name)
+    allowlisted_service(name, protected).is_some()
 }
 
 #[derive(Serialize, Clone)]
@@ -523,10 +535,19 @@ pub struct KilledProcess {
     pub name: String,
 }
 
+/// A process that was not stopped, and why (`SKIP_*`).
+#[derive(Serialize)]
+pub struct SkippedProcess {
+    pub pid: u32,
+    pub name: String,
+    pub reason: &'static str,
+}
+
 #[derive(Serialize)]
 pub struct KillBloatResult {
+    /// Processes confirmed gone, with no new instance of their service.
     pub killed: Vec<KilledProcess>,
-    pub skipped: Vec<KilledProcess>,
+    pub skipped: Vec<SkippedProcess>,
     pub freed_rss_kb: u64,
 }
 
@@ -541,6 +562,11 @@ impl ProcessTracker {
             prev: Mutex::new((HashMap::new(), 0)),
             cache: Mutex::new((std::time::Instant::now(), None)),
         }
+    }
+
+    /// Drop the cached list so the next read shows a change just made.
+    pub fn invalidate(&self) {
+        self.cache.safe_lock().1 = None;
     }
 
     pub fn sample(&self) -> ProcessListResult {
@@ -723,77 +749,245 @@ fn read_total_cpu_ticks() -> u64 {
     0
 }
 
-/// Gracefully stop optional daemons. If `pids` is None, stop every running
-/// allowlisted process. The firmware sync barrier is always authoritative.
-pub fn kill_bloat(pids: Option<&[u32]>) -> Result<KillBloatResult, String> {
-    let protected = protected_daemons(DAEMON_SYNC_CONFIG)?;
-    let mut killed = Vec::new();
-    let mut skipped = Vec::new();
-    let mut freed_rss_kb: u64 = 0;
+/// How long a stop may take before a process that is still running is
+/// reported as such. procd sends SIGTERM and follows with SIGKILL after its
+/// 5 s `term_timeout`.
+const STOP_POLLS: u32 = 28;
+const STOP_POLL: Duration = Duration::from_millis(250);
+/// After the targets have exited, how long to wait before looking for a new
+/// instance of the same service (a supervisor that brought it back).
+const RESTART_SETTLE: Duration = Duration::from_secs(1);
+const INIT_DIR: &str = "/etc/init.d";
 
-    let targets: Vec<(u32, String, u64)> = match pids {
-        Some(pid_list) => pid_list
-            .iter()
-            .filter_map(|&pid| {
+/// `skipped[].reason` values. Part of the dashboard contract.
+const SKIP_PROTECTED: &str = "protected";
+const SKIP_NOT_RUNNING: &str = "not_running";
+const SKIP_STOP_FAILED: &str = "stop_failed";
+const SKIP_STILL_RUNNING: &str = "still_running";
+const SKIP_RESTARTED: &str = "restarted";
+
+/// The process table and the two ways of stopping a service, behind a trait
+/// so the stop sequence can be tested without a device.
+trait ServiceControl {
+    /// Every live process as (pid, name, rss_kb).
+    fn processes(&self) -> Vec<(u32, String, u64)>;
+    /// Name and RSS of one live process; `None` once it has exited.
+    fn process(&self, pid: u32) -> Option<(String, u64)>;
+    fn has_init_script(&self, service: &'static str) -> bool;
+    /// `/etc/init.d/<service> stop`: procd removes the instance, so it is not
+    /// respawned. The service stays enabled and starts again on the next boot.
+    fn init_stop(&self, service: &'static str) -> Result<(), String>;
+    fn terminate(&self, pid: u32) -> Result<(), String>;
+    fn sleep(&self, duration: Duration);
+}
+
+struct ProcServices;
+
+impl ServiceControl for ProcServices {
+    fn processes(&self) -> Vec<(u32, String, u64)> {
+        let Ok(proc_dir) = fs::read_dir("/proc") else {
+            return Vec::new();
+        };
+        proc_dir
+            .flatten()
+            .filter_map(|entry| {
+                let pid: u32 = entry.file_name().to_string_lossy().parse().ok()?;
                 let (name, rss) = read_proc_name_rss(pid)?;
                 Some((pid, name, rss))
             })
-            .collect(),
-        None => {
-            // Find all bloat processes
-            let proc_dir = match fs::read_dir("/proc") {
-                Ok(d) => d,
-                Err(_) => {
-                    return Ok(KillBloatResult {
-                        killed,
-                        skipped,
-                        freed_rss_kb,
-                    })
-                }
-            };
-            proc_dir
-                .flatten()
-                .filter_map(|entry| {
-                    let pid: u32 = entry.file_name().to_string_lossy().parse().ok()?;
-                    let (name, rss) = read_proc_name_rss(pid)?;
-                    if is_safe_optional_daemon(&name, &protected) {
-                        Some((pid, name, rss))
-                    } else {
+            .collect()
+    }
+
+    fn process(&self, pid: u32) -> Option<(String, u64)> {
+        read_proc_name_rss(pid)
+    }
+
+    fn has_init_script(&self, service: &'static str) -> bool {
+        Path::new(INIT_DIR).join(service).is_file()
+    }
+
+    fn init_stop(&self, service: &'static str) -> Result<(), String> {
+        let output = Command::new(Path::new(INIT_DIR).join(service))
+            .arg("stop")
+            .bounded_output()
+            .map_err(|e| format!("{INIT_DIR}/{service} stop: {e}"))?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "{INIT_DIR}/{service} stop: {} {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            ))
+        }
+    }
+
+    fn terminate(&self, pid: u32) -> Result<(), String> {
+        if unsafe { libc::kill(pid as i32, libc::SIGTERM) } == 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error().to_string())
+        }
+    }
+
+    fn sleep(&self, duration: Duration) {
+        std::thread::sleep(duration);
+    }
+}
+
+/// Stop optional daemons and report only what actually ended. If `pids` is
+/// None, stop every running allowlisted process. The firmware sync barrier is
+/// always authoritative.
+pub fn kill_bloat(pids: Option<&[u32]>) -> Result<KillBloatResult, String> {
+    let protected = protected_daemons(DAEMON_SYNC_CONFIG)?;
+    Ok(stop_optional_daemons(&ProcServices, &protected, pids))
+}
+
+fn stop_optional_daemons(
+    ctl: &impl ServiceControl,
+    protected: &HashSet<String>,
+    pids: Option<&[u32]>,
+) -> KillBloatResult {
+    let mut killed = Vec::new();
+    let mut skipped = Vec::new();
+    let mut freed_rss_kb: u64 = 0;
+    let skip = |skipped: &mut Vec<SkippedProcess>, pid: u32, name: &str, reason| {
+        skipped.push(SkippedProcess {
+            pid,
+            name: name.to_string(),
+            reason,
+        });
+    };
+
+    let before = ctl.processes();
+    let requested: Vec<(u32, String, u64)> = match pids {
+        Some(list) => {
+            let mut seen = HashSet::new();
+            list.iter()
+                .filter(|pid| seen.insert(**pid))
+                .filter_map(|&pid| match before.iter().find(|(p, _, _)| *p == pid) {
+                    Some(entry) => Some(entry.clone()),
+                    None => {
+                        skip(&mut skipped, pid, "", SKIP_NOT_RUNNING);
                         None
                     }
                 })
                 .collect()
         }
+        None => before
+            .iter()
+            .filter(|(_, name, _)| allowlisted_service(name, protected).is_some())
+            .cloned()
+            .collect(),
     };
 
-    for (pid, name, rss_kb) in targets {
-        // Re-check the name read from /proc immediately before signalling it.
-        // This protects explicit PID requests and PID reuse races alike.
-        if !is_safe_optional_daemon(&name, &protected) {
-            skipped.push(KilledProcess { pid, name });
+    // Group by allowlisted service. The service name used from here on comes
+    // from the allowlist constant, never from /proc.
+    let mut services: Vec<(&'static str, Vec<(u32, u64)>)> = Vec::new();
+    for (pid, name, rss) in requested {
+        let Some(service) = allowlisted_service(&name, protected) else {
+            skip(&mut skipped, pid, &name, SKIP_PROTECTED);
             continue;
-        }
-        let ret = unsafe { libc::kill(pid as i32, libc::SIGTERM) };
-        if ret == 0 {
-            freed_rss_kb += rss_kb;
-            killed.push(KilledProcess { pid, name });
-        } else {
-            skipped.push(KilledProcess { pid, name });
+        };
+        match services.iter_mut().find(|(s, _)| *s == service) {
+            Some((_, procs)) => procs.push((pid, rss)),
+            None => services.push((service, vec![(pid, rss)])),
         }
     }
 
-    Ok(KillBloatResult {
+    let mut pending: Vec<(u32, &'static str, u64)> = Vec::new();
+    for (service, procs) in services {
+        if ctl.has_init_script(service) {
+            match ctl.init_stop(service) {
+                // Stopping the service ends every instance of it, so account
+                // for all of them, not only the requested PIDs.
+                Ok(()) => pending.extend(
+                    before
+                        .iter()
+                        .filter(|(_, name, _)| name == service)
+                        .map(|(pid, _, rss)| (*pid, service, *rss)),
+                ),
+                Err(error) => {
+                    eprintln!("[kill_bloat] {error}");
+                    for (pid, _) in procs {
+                        skip(&mut skipped, pid, service, SKIP_STOP_FAILED);
+                    }
+                }
+            }
+            continue;
+        }
+        for (pid, rss) in procs {
+            // Re-check the name right before signalling: guards PID reuse
+            // since the scan.
+            if ctl.process(pid).map(|(name, _)| name == service) != Some(true) {
+                skip(&mut skipped, pid, service, SKIP_NOT_RUNNING);
+                continue;
+            }
+            match ctl.terminate(pid) {
+                Ok(()) => pending.push((pid, service, rss)),
+                Err(error) => {
+                    eprintln!("[kill_bloat] SIGTERM {service} ({pid}): {error}");
+                    skip(&mut skipped, pid, service, SKIP_STOP_FAILED);
+                }
+            }
+        }
+    }
+
+    let mut exited = Vec::new();
+    let mut polls = 0;
+    loop {
+        pending.retain(|&(pid, service, rss)| {
+            let alive = ctl.process(pid).is_some_and(|(name, _)| name == service);
+            if !alive {
+                exited.push((pid, service, rss));
+            }
+            alive
+        });
+        if pending.is_empty() || polls == STOP_POLLS {
+            break;
+        }
+        ctl.sleep(STOP_POLL);
+        polls += 1;
+    }
+    for (pid, service, _) in pending {
+        skip(&mut skipped, pid, service, SKIP_STILL_RUNNING);
+    }
+
+    if !exited.is_empty() {
+        ctl.sleep(RESTART_SETTLE);
+        let after = ctl.processes();
+        for (pid, service, rss) in exited {
+            let restarted = after
+                .iter()
+                .any(|(p, name, _)| name == service && !before.iter().any(|(old, _, _)| old == p));
+            if restarted {
+                skip(&mut skipped, pid, service, SKIP_RESTARTED);
+            } else {
+                freed_rss_kb += rss;
+                killed.push(KilledProcess {
+                    pid,
+                    name: service.to_string(),
+                });
+            }
+        }
+    }
+
+    KillBloatResult {
         killed,
         skipped,
         freed_rss_kb,
-    })
+    }
 }
 
+/// Name and RSS of a live process. Zombies count as exited.
 fn read_proc_name_rss(pid: u32) -> Option<(String, u64)> {
     let stat_str = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let comm_end = stat_str.rfind(')')?;
     let after_comm = stat_str.get(comm_end + 2..)?;
     let fields: Vec<&str> = after_comm.split_whitespace().collect();
+    if fields.first().copied() == Some("Z") {
+        return None;
+    }
     let rss_pages: u64 = fields.get(21)?.parse().ok()?;
 
     let name = fs::read_to_string(format!("/proc/{pid}/cmdline"))
@@ -957,5 +1151,223 @@ mod tests {
             &protected
         ));
         assert!(!is_safe_optional_daemon("zte_smart_manage", &protected));
+    }
+
+    #[derive(Clone, Copy)]
+    enum Reaction {
+        Exits,
+        IgnoresTerm,
+        Respawns,
+        StopFails,
+    }
+
+    struct FakeServices {
+        table: std::cell::RefCell<Vec<(u32, String, u64)>>,
+        init_scripts: Vec<&'static str>,
+        reactions: HashMap<&'static str, Reaction>,
+        calls: std::cell::RefCell<Vec<String>>,
+        sleeps: std::cell::Cell<u32>,
+    }
+
+    impl FakeServices {
+        fn new(procs: &[(u32, &str, u64)]) -> Self {
+            Self {
+                table: std::cell::RefCell::new(
+                    procs
+                        .iter()
+                        .map(|(pid, name, rss)| (*pid, name.to_string(), *rss))
+                        .collect(),
+                ),
+                init_scripts: Vec::new(),
+                reactions: HashMap::new(),
+                calls: std::cell::RefCell::new(Vec::new()),
+                sleeps: std::cell::Cell::new(0),
+            }
+        }
+
+        fn service(mut self, name: &'static str, init: bool, reaction: Reaction) -> Self {
+            if init {
+                self.init_scripts.push(name);
+            }
+            self.reactions.insert(name, reaction);
+            self
+        }
+
+        /// Apply the service's reaction to `pids` (all of its instances for
+        /// an init-script stop).
+        fn react(&self, name: &str, pids: &[u32]) -> Result<(), String> {
+            let reaction = self.reactions.get(name).copied().unwrap_or(Reaction::Exits);
+            let mut table = self.table.borrow_mut();
+            match reaction {
+                Reaction::Exits => table.retain(|(pid, _, _)| !pids.contains(pid)),
+                Reaction::IgnoresTerm => {}
+                Reaction::Respawns => {
+                    table.retain(|(pid, _, _)| !pids.contains(pid));
+                    table.push((9000 + pids[0], name.to_string(), 1000));
+                }
+                Reaction::StopFails => return Err("exit 1".to_string()),
+            }
+            Ok(())
+        }
+    }
+
+    impl ServiceControl for FakeServices {
+        fn processes(&self) -> Vec<(u32, String, u64)> {
+            self.table.borrow().clone()
+        }
+        fn process(&self, pid: u32) -> Option<(String, u64)> {
+            self.table
+                .borrow()
+                .iter()
+                .find(|(p, _, _)| *p == pid)
+                .map(|(_, name, rss)| (name.clone(), *rss))
+        }
+        fn has_init_script(&self, service: &'static str) -> bool {
+            self.init_scripts.contains(&service)
+        }
+        fn init_stop(&self, service: &'static str) -> Result<(), String> {
+            self.calls.borrow_mut().push(format!("init {service}"));
+            let pids: Vec<u32> = self
+                .table
+                .borrow()
+                .iter()
+                .filter(|(_, name, _)| name == service)
+                .map(|(pid, _, _)| *pid)
+                .collect();
+            self.react(service, &pids)
+        }
+        fn terminate(&self, pid: u32) -> Result<(), String> {
+            self.calls.borrow_mut().push(format!("term {pid}"));
+            let name = self.process(pid).map(|(name, _)| name).unwrap_or_default();
+            self.react(&name, &[pid])
+        }
+        fn sleep(&self, _duration: Duration) {
+            self.sleeps.set(self.sleeps.get() + 1);
+        }
+    }
+
+    fn barrier() -> HashSet<String> {
+        HashSet::from(["zte_router".to_string(), "zte_topsw_tr069_sub".to_string()])
+    }
+
+    fn names<T>(list: &[T], f: impl Fn(&T) -> String) -> Vec<String> {
+        list.iter().map(f).collect()
+    }
+
+    #[test]
+    fn init_script_services_stop_through_init_and_the_rest_by_signal() {
+        let ctl = FakeServices::new(&[
+            (100, "zte_topsw_diag", 7000),
+            (200, "zte_topsw_dua", 5000),
+            (300, "zte_router", 6000),
+            (400, "zte_topsw_tr069_sub", 4000),
+        ])
+        .service("zte_topsw_diag", true, Reaction::Exits)
+        .service("zte_topsw_dua", false, Reaction::Exits);
+
+        let result = stop_optional_daemons(&ctl, &barrier(), None);
+
+        assert_eq!(*ctl.calls.borrow(), ["init zte_topsw_diag", "term 200"]);
+        assert_eq!(
+            names(&result.killed, |k| format!("{}:{}", k.pid, k.name)),
+            ["100:zte_topsw_diag", "200:zte_topsw_dua"]
+        );
+        assert!(result.skipped.is_empty());
+        assert_eq!(result.freed_rss_kb, 12000);
+        // Barrier daemons and non-allowlisted processes are left running.
+        assert!(ctl.process(300).is_some());
+        assert!(ctl.process(400).is_some());
+    }
+
+    #[test]
+    fn a_process_that_ignores_sigterm_is_not_reported_as_stopped() {
+        let ctl = FakeServices::new(&[(200, "zte_topsw_dua", 5000)]).service(
+            "zte_topsw_dua",
+            false,
+            Reaction::IgnoresTerm,
+        );
+
+        let result = stop_optional_daemons(&ctl, &barrier(), None);
+
+        assert!(result.killed.is_empty());
+        assert_eq!(result.freed_rss_kb, 0);
+        assert_eq!(
+            names(&result.skipped, |s| format!("{}:{}", s.pid, s.reason)),
+            ["200:still_running"]
+        );
+        assert_eq!(ctl.sleeps.get(), STOP_POLLS);
+    }
+
+    #[test]
+    fn a_service_brought_back_by_its_supervisor_is_reported_restarted() {
+        let ctl = FakeServices::new(&[(500, "zte_topsw_samba", 1100)]).service(
+            "zte_topsw_samba",
+            false,
+            Reaction::Respawns,
+        );
+
+        let result = stop_optional_daemons(&ctl, &barrier(), None);
+
+        assert!(result.killed.is_empty());
+        assert_eq!(
+            names(&result.skipped, |s| format!("{}:{}", s.pid, s.reason)),
+            ["500:restarted"]
+        );
+    }
+
+    #[test]
+    fn a_failed_init_stop_is_reported_and_nothing_is_signalled() {
+        let ctl = FakeServices::new(&[(600, "zte_topsw_nfc", 1800)]).service(
+            "zte_topsw_nfc",
+            true,
+            Reaction::StopFails,
+        );
+
+        let result = stop_optional_daemons(&ctl, &barrier(), None);
+
+        assert_eq!(*ctl.calls.borrow(), ["init zte_topsw_nfc"]);
+        assert_eq!(
+            names(&result.skipped, |s| format!("{}:{}", s.pid, s.reason)),
+            ["600:stop_failed"]
+        );
+    }
+
+    #[test]
+    fn explicit_pids_never_reach_protected_or_missing_processes() {
+        let ctl = FakeServices::new(&[
+            (300, "zte_router", 6000),
+            (400, "zte_topsw_tr069_sub", 4000),
+            (700, "zte_mqtt_sdk_st", 3700),
+        ])
+        .service("zte_mqtt_sdk_st", true, Reaction::Exits);
+
+        let result = stop_optional_daemons(&ctl, &barrier(), Some(&[300, 400, 999, 700, 700]));
+
+        assert_eq!(*ctl.calls.borrow(), ["init zte_mqtt_sdk_st"]);
+        assert_eq!(
+            names(&result.skipped, |s| format!("{}:{}", s.pid, s.reason)),
+            ["999:not_running", "300:protected", "400:protected"]
+        );
+        assert_eq!(names(&result.killed, |k| k.pid.to_string()), ["700"]);
+    }
+
+    #[test]
+    fn kill_bloat_result_shape_is_stable() {
+        let v = serde_json::to_value(KillBloatResult {
+            killed: vec![KilledProcess {
+                pid: 1,
+                name: "a".into(),
+            }],
+            skipped: vec![SkippedProcess {
+                pid: 2,
+                name: "b".into(),
+                reason: SKIP_RESTARTED,
+            }],
+            freed_rss_kb: 3,
+        })
+        .unwrap();
+        assert_eq!(keys(&v), ["freed_rss_kb", "killed", "skipped"]);
+        assert_eq!(keys(&v["killed"][0]), ["name", "pid"]);
+        assert_eq!(keys(&v["skipped"][0]), ["name", "pid", "reason"]);
     }
 }

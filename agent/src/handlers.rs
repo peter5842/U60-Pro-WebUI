@@ -314,7 +314,7 @@ pub fn system_top(state: &AppState) -> (u16, Value) {
 }
 
 /// POST /api/system/kill-bloat — body: {"all": true} or {"pids": [1, 2, 3]}
-pub fn system_kill_bloat(_state: &AppState, body: &[u8]) -> (u16, Value) {
+pub fn system_kill_bloat(state: &AppState, body: &[u8]) -> (u16, Value) {
     let parsed: Value = match serde_json::from_slice(body) {
         Ok(v) => v,
         Err(_) => return (400, json!({"ok": false, "error": "invalid JSON"})),
@@ -339,7 +339,10 @@ pub fn system_kill_bloat(_state: &AppState, body: &[u8]) -> (u16, Value) {
     };
 
     match system::kill_bloat(pids.as_deref()) {
-        Ok(result) => (200, json!({"ok": true, "data": result})),
+        Ok(result) => {
+            state.proc_tracker.invalidate();
+            (200, json!({"ok": true, "data": result}))
+        }
         Err(error) => (503, json!({"ok": false, "error": error})),
     }
 }

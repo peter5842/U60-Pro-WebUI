@@ -308,7 +308,7 @@ function Processes() {
           ? t('Stop {n} optional service?', { n: data.bloat_count })
           : t('Stop {n} optional services?', { n: data.bloat_count }),
       body: t(
-        'Frees roughly {size} of RAM. The agent re-checks the live firmware boot barrier, excludes every protected daemon, and sends only a graceful termination signal. The firmware may restart some services.',
+        'Frees roughly {size} of RAM. The agent re-checks the live firmware boot barrier, excludes every protected daemon, and stops each service through its own init script (never disabling it). The services start again after a reboot.',
         { size: formatBytes(data.bloat_rss_kb * 1024) },
       ),
       confirmLabel: t('Stop services'),
@@ -318,13 +318,24 @@ function Processes() {
     setKilling(true)
     try {
       const result = await api.killBloat()
-      toast(
-        result.killed.length > 0
-          ? result.killed.length === 1
-            ? t('Stopped {n} optional service, freed {size}', { n: result.killed.length, size: formatBytes(result.freed_rss_kb * 1024) })
-            : t('Stopped {n} optional services, freed {size}', { n: result.killed.length, size: formatBytes(result.freed_rss_kb * 1024) })
-          : t('No optional services were running'),
-      )
+      const stopped = result.killed.length
+      // Protected or already-gone processes were never stop targets; only the
+      // ones the agent tried and could not end are worth surfacing.
+      const failed = result.skipped.filter((s) => s.reason !== 'protected' && s.reason !== 'not_running').length
+      const size = formatBytes(result.freed_rss_kb * 1024)
+      const summary =
+        stopped > 0
+          ? stopped === 1
+            ? t('Stopped {n} optional service, freed {size}', { n: stopped, size })
+            : t('Stopped {n} optional services, freed {size}', { n: stopped, size })
+          : failed > 0
+            ? t('No optional service stopped')
+            : t('No optional services were running')
+      if (failed > 0) {
+        toast(`${summary} · ${t('{n} kept running or came back', { n: failed })}`, 'err')
+      } else {
+        toast(summary)
+      }
       await load()
     } catch (e) {
       toastError(e, t('Failed to stop optional services'))

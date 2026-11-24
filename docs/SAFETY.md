@@ -65,7 +65,15 @@ The agent's `kill-bloat` endpoint (`agent/src/system.rs` `SAFE_OPTIONAL_DAEMONS`
 contains only the safe list and subtracts the live daemon.conf barrier at
 runtime. An unreadable or empty barrier blocks the operation. Do not add daemon.conf names to it
 (killing `zte_topsw_wms` breaks SMS, `zte_topsw_sleep_faw` breaks wakelocks,
-and procd will respawn them anyway).
+and procd will respawn them anyway). The barrier differs between units: on the
+2026-11-24 unit it lists `zte_topsw_tr069_sub`, which is why the subtraction is
+done live.
+
+It stops a service through `/etc/init.d/<name> stop` (only `stop`, never
+`disable`), because these are procd services with `respawn`: a bare signal is
+undone by procd, and `zte_topsw_diag` ignores SIGTERM outright (both verified
+2026-11-24). `zte_topsw_dua` has no init script and exits on SIGTERM. A
+stopped service starts again on the next boot.
 
 If a daemon.conf daemon truly must be disabled, comment it out in
 `/etc/config/zte_topsw_daemon.conf` (prefix `#`) — never via init.d.
