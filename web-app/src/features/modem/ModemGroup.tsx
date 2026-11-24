@@ -14,7 +14,7 @@ export default function ModemGroup() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="hidden font-display text-2xl font-semibold tracking-[-0.015em] text-ink lg:block">{t('Modem')}</h1>
+        <h1 className="hidden text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink lg:block">{t('Modem')}</h1>
         <p className="lg:mt-0.5 text-body text-ink2">{t('APN profiles, data usage, TTL and SMS')}</p>
       </div>
 

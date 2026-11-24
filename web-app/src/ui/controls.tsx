@@ -22,11 +22,11 @@ import { rovingTarget } from './roving'
 type ButtonVariant = 'primary' | 'subtle' | 'ghost' | 'danger' | 'outline'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-onaccent hover:brightness-110 active:brightness-95',
-  subtle: 'border border-line/12 bg-surface text-ink hover:bg-surface2 active:bg-line/10',
-  ghost: 'text-ink2 hover:bg-surface2 hover:text-ink',
-  danger: 'bg-danger text-onaccent hover:brightness-110 active:brightness-95',
-  outline: 'border border-line/15 text-ink hover:border-accent/50 hover:bg-surface2',
+  primary: 'bg-accentfill text-onaccent hover:brightness-110 active:brightness-95',
+  subtle: 'bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/25',
+  ghost: 'text-accent hover:bg-accent/10',
+  danger: 'bg-dangerfill text-onaccent hover:brightness-110 active:brightness-95',
+  outline: 'bg-surface2 text-ink hover:bg-line/15',
 }
 
 /** Compact on fine pointers (32/36 px); ≥44 × 44 on coarse pointers (design.md § Touch targets). */
@@ -43,7 +43,7 @@ export function Button({
   size?: 'sm' | 'md'
   loading?: boolean
 }) {
-  const sizing = size === 'sm' ? 'h-8 px-3 text-meta' : 'h-9 px-3.5 text-body'
+  const sizing = size === 'sm' ? 'h-8 px-3.5 text-meta' : 'h-9 px-4 text-sm'
   return (
     <button
       className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl font-semibold transition-[background-color,border-color,filter,opacity] coarse:min-h-11 coarse:min-w-11 disabled:pointer-events-none disabled:opacity-45 ${sizing} ${BUTTON_VARIANTS[variant]} ${className}`}
@@ -94,7 +94,7 @@ export function Toggle({
     >
       <span
         className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent ${
-          checked ? 'bg-accent' : 'bg-line/20'
+          checked ? 'bg-ok' : 'bg-line/20'
         }`}
       >
         <span
@@ -133,8 +133,8 @@ export function ToggleChip({
     <button
       type="button"
       aria-pressed={pressed}
-      className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-chip border px-2.5 py-1 font-mono text-meta transition-colors coarse:min-h-11 coarse:min-w-11 disabled:pointer-events-none disabled:opacity-45 ${
-        pressed ? `${on} font-semibold` : 'border-line/12 font-medium text-ink2 hover:border-line/25 hover:text-ink'
+      className={`tnum inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-chip border px-3 py-1 text-meta transition-colors coarse:min-h-11 coarse:min-w-11 disabled:pointer-events-none disabled:opacity-45 ${
+        pressed ? `${on} font-semibold` : 'border-transparent bg-surface2 font-medium text-ink2 hover:text-ink'
       } ${className}`}
       {...props}
     >
@@ -153,7 +153,7 @@ export function ToggleChip({
 // No `outline-none`: keyboard focus uses the global 2 px accent ring (design.md § Focus). The border
 // change on focus is a secondary cue only.
 const CONTROL_CLS =
-  'h-9 w-full rounded-ctl border border-line/15 bg-surface px-3 text-body text-ink transition-colors placeholder:text-ink3 focus:border-accent disabled:opacity-50'
+  'h-10 w-full rounded-ctl border border-transparent bg-surface2 px-3 text-sm text-ink transition-colors placeholder:text-ink3 focus:border-accent disabled:opacity-50'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   const { className = '', ...rest } = props
@@ -340,7 +340,7 @@ export function Segmented<T extends string>({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusValue(value)
       }}
-      className={`${wrap ? 'flex flex-wrap gap-0.5' : 'inline-flex'} rounded-ctl border border-line/12 bg-surface2 p-0.5 ${disabled ? 'opacity-50' : ''}`}
+      className={`${wrap ? 'flex flex-wrap gap-0.5' : 'inline-flex'} rounded-ctl bg-surface2 p-0.5 ${disabled ? 'opacity-50' : ''}`}
     >
       {options.map((o, i) => {
         const checked = value === o.value
@@ -358,8 +358,8 @@ export function Segmented<T extends string>({
             disabled={disabled || o.disabled}
             onFocus={() => setFocusValue(o.value)}
             onClick={() => onChange(o.value)}
-            className={`whitespace-nowrap rounded-chip px-3 py-1.5 text-meta font-semibold transition-colors coarse:min-h-11 coarse:min-w-11 ${
-              checked ? 'bg-surface text-ink ring-1 ring-line/12' : 'text-ink2 hover:text-ink'
+            className={`whitespace-nowrap rounded-[8px] px-3 py-1.5 text-meta font-semibold transition-colors coarse:min-h-11 coarse:min-w-11 ${
+              checked ? 'bg-surface text-ink shadow-sm dark:bg-line/25' : 'text-ink2 hover:text-ink'
             } ${o.disabled ? 'opacity-50' : ''}`}
           >
             {o.label}

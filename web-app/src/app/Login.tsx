@@ -51,7 +51,7 @@ export default function Login({ onAuthed }: { onAuthed: () => void }) {
 
         <form
           onSubmit={submit}
-          className="space-y-4 rounded-panel border border-line/8 bg-surface p-5"
+          className="space-y-4 rounded-panel bg-surface p-5"
         >
           {mobile && (
             <div className="flex justify-center">

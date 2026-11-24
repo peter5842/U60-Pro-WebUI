@@ -18,14 +18,14 @@ export function Card({
   pad?: boolean
 }) {
   return (
-    <section className={`rounded-panel border border-line/8 bg-surface ${className}`}>
+    <section className={`rounded-panel bg-surface ${className}`}>
       {title != null && (
-        <header className="flex items-center justify-between gap-2 border-b border-line/8 px-4 py-2.5">
-          <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+        <header className="flex min-h-12 items-center justify-between gap-2 px-4 pb-1 pt-3">
+          <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink">{title}</h2>
           {action}
         </header>
       )}
-      <div className={pad ? 'p-4' : ''}>{children}</div>
+      <div className={pad ? (title != null ? 'px-4 pb-4 pt-2' : 'p-4') : ''}>{children}</div>
     </section>
   )
 }
@@ -46,7 +46,7 @@ export function Stat({
   return (
     <div className="min-w-0">
       <p className="label">{label}</p>
-      <p className={`tnum mt-1 truncate font-mono text-xl font-medium ${tone}`}>{value}</p>
+      <p className={`tnum mt-1 truncate font-mono text-xl font-semibold ${tone}`}>{value}</p>
       {sub != null && <p className="mt-0.5 truncate text-meta text-ink3">{sub}</p>}
     </div>
   )
@@ -64,10 +64,10 @@ export function Row({
   wrap?: boolean
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-0.5 text-body">
-      <span className="shrink-0 text-ink2">{label}</span>
+    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
+      <span className="shrink-0 text-ink3">{label}</span>
       <span
-        className={`min-w-0 text-right text-ink ${mono ? 'tnum font-mono text-meta' : 'font-medium'} ${
+        className={`min-w-0 text-right text-ink ${mono ? 'tnum font-mono' : 'font-medium'} ${
           wrap ? 'break-all' : 'truncate'
         }`}
       >
@@ -80,20 +80,20 @@ export function Row({
 export type ChipTone = 'default' | 'lte' | 'nr' | 'ok' | 'warn' | 'danger' | 'accent'
 
 const CHIP_TONES: Record<ChipTone, string> = {
-  default: 'border-line/12 bg-transparent text-ink2',
-  lte: 'border-accent/30 bg-accent/8 text-accent',
-  nr: 'border-nr/30 bg-nr/8 text-nr',
-  ok: 'border-ok/25 bg-ok/10 text-ok',
-  warn: 'border-warn/25 bg-warn/10 text-warn',
-  danger: 'border-danger/25 bg-danger/10 text-danger',
-  accent: 'border-accent/30 bg-accent/8 text-accent',
+  default: 'bg-line/8 text-ink2',
+  lte: 'bg-accent/15 text-accent',
+  nr: 'bg-nr/15 text-nr',
+  ok: 'bg-ok/15 text-ok',
+  warn: 'bg-warn/15 text-warn',
+  danger: 'bg-danger/15 text-danger',
+  accent: 'bg-accent/15 text-accent',
 }
 
 /** `wrap` lets a long sentence-like chip break onto several lines instead of overflowing a narrow row. */
 export function Chip({ children, tone = 'default', wrap = false }: { children: ReactNode; tone?: ChipTone; wrap?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-chip border px-1.5 py-px font-mono text-caption font-medium ${
+      className={`tnum inline-flex items-center gap-1 rounded-chip px-2 py-0.5 text-meta font-semibold ${
         wrap ? 'max-w-full whitespace-normal text-left' : 'whitespace-nowrap'
       } ${CHIP_TONES[tone]}`}
     >
@@ -212,7 +212,7 @@ export function InlineStatus({
           onClick={action.onClick}
           disabled={action.loading}
           aria-busy={action.loading || undefined}
-          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line/15 bg-surface px-3 text-meta font-semibold text-ink transition-colors hover:bg-surface2 coarse:min-h-11 coarse:min-w-11 disabled:pointer-events-none disabled:opacity-45"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-chip bg-surface px-3 text-meta font-semibold text-accent transition-colors hover:bg-surface2 coarse:min-h-11 coarse:min-w-11 disabled:pointer-events-none disabled:opacity-45"
         >
           {action.loading && <Spinner size={13} />}
           {action.label}

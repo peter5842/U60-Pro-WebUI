@@ -62,9 +62,9 @@ export default function HomePage() {
   const bars = barsText(signal?.signal_bars)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
-        <h1 className="hidden font-display text-2xl font-semibold tracking-[-0.015em] text-ink lg:block">{t('Overview')}</h1>
+        <h1 className="hidden text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink lg:block">{t('Overview')}</h1>
         <p className="lg:mt-0.5 text-body text-ink2">{signal?.carrier ?? t('Mobile broadband status')}</p>
       </div>
 
@@ -74,27 +74,27 @@ export default function HomePage() {
         </Card>
       )}
 
-      {/* Readout band — the page's one graphite beat. Hairline grid via gap-px on a line-tinted ground. */}
-      <section className="band overflow-hidden rounded-panel border border-line/10" aria-label={t('Live readouts')}>
-        <div className="grid grid-cols-6 gap-px bg-line/10 xl:grid-cols-5">
-          <div className="col-span-6 bg-band p-4 xl:col-span-2">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="label">{t('Signal · RSRP')}</p>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span
-                    data-testid="home-rsrp"
-                    data-level={rsrp.level}
-                    className={`tnum font-mono text-5xl font-medium leading-none tracking-[-0.03em] ${rsrp.className}`}
-                  >
-                    {rsrp.text ?? <Unavailable label={t('RSRP unavailable')} />}
-                  </span>
-                  {rsrp.text !== null && <span className="font-display text-sm font-medium text-ink2">dBm</span>}
-                </div>
-                <p data-testid="home-rsrp-word" className={`mt-1.5 text-body font-semibold ${rsrp.className}`}>
-                  {rsrp.text === null ? t('No serving measurement') : rsrp.word}
-                </p>
+      <div className="grid gap-3 lg:grid-cols-2" aria-label={t('Live readouts')} role="group">
+        {/* Signal card: the app's one bold readout (design.md § Macrostructure). */}
+        <section className="rounded-panel bg-surface p-4 lg:row-span-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="label">{t('Signal · RSRP')}</p>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span
+                  data-testid="home-rsrp"
+                  data-level={rsrp.level}
+                  className={`tnum text-[56px] font-bold leading-none tracking-[-0.035em] ${rsrp.className}`}
+                >
+                  {rsrp.text ?? <Unavailable label={t('RSRP unavailable')} />}
+                </span>
+                {rsrp.text !== null && <span className="text-[17px] font-semibold text-ink2">dBm</span>}
               </div>
+              <p data-testid="home-rsrp-word" className={`mt-2 text-sm font-semibold ${rsrp.className}`}>
+                {rsrp.text === null ? t('No serving measurement') : rsrp.word}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-2.5">
               {bars === null ? (
                 <p className="text-caption text-ink3">
                   {t('Bars')} <Unavailable label={t('Signal bars unavailable')} />
@@ -102,55 +102,67 @@ export default function HomePage() {
               ) : (
                 <SignalBars bars={signal?.signal_bars} large />
               )}
-            </div>
-            <div className="tnum mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-meta text-ink2">
               {serving.available && primary ? (
                 <Chip tone={signal?.primary?.rat === 'lte' ? 'lte' : 'nr'}>{serving.label}</Chip>
               ) : (
-                <span className="text-ink3">
+                <span className="text-caption text-ink3">
                   {t('Serving cell')} <Unavailable label={t('No serving carrier reported')} />
                 </span>
               )}
-              {serving.pci !== undefined && <span>PCI {serving.pci}</span>}
-              <span>{bars ?? t('Bars unavailable')}</span>
             </div>
-            <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-1.5 border-t border-line/10 pt-3 font-mono text-meta">
-              {(['rsrq', 'sinr', 'rssi'] as const).map((m) => (
-                <div key={m} className="min-w-0">
-                  <dt className="label">
-                    <Tip text={METRIC_HELP[m]} className="label">
-                      {METRIC_LABEL[m]}
-                    </Tip>
-                  </dt>
-                  <dd className="tnum mt-0.5 font-medium">
-                    <MetricValue metric={m} value={primary?.[m]} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
+          <p className="tnum mt-3 flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink3">
+            {serving.pci !== undefined && <span>PCI {serving.pci}</span>}
+            <span>{bars ?? t('Bars unavailable')}</span>
+          </p>
+          <dl className="mt-4 grid grid-cols-3 gap-2">
+            {(['rsrq', 'sinr', 'rssi'] as const).map((m) => (
+              <div key={m} className="min-w-0 rounded-ctl bg-surface2 px-3 py-2.5">
+                <dt className="label">
+                  <Tip text={METRIC_HELP[m]} className="label">
+                    {METRIC_LABEL[m]}
+                  </Tip>
+                </dt>
+                <dd className="tnum mt-1 text-base font-semibold">
+                  <MetricValue metric={m} value={primary?.[m]} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-          <div className="col-span-6 bg-band p-4 sm:col-span-2 xl:col-span-1">
-            <p className="label">{t('Throughput')}</p>
-            <div className="tnum mt-2 flex gap-x-6 font-mono font-medium text-ink sm:block sm:space-y-1.5">
-              <p className="flex items-center gap-1.5 text-base leading-none">
-                <IDownload size={14} className="shrink-0 text-ok" />
-                <span className="truncate">{speed ? formatSpeed(speed.rx_bps) : '\u2014'}</span>
+        {/* Throughput: download and upload side by side. */}
+        <section className="rounded-panel bg-surface p-4" aria-label={t('Throughput')}>
+          <div className="grid grid-cols-2 divide-x divide-line/10">
+            <div className="flex min-w-0 flex-col items-center gap-1.5 pr-3 text-center">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ok/15 text-ok" aria-hidden="true">
+                <IDownload size={15} />
+              </span>
+              <p className="tnum max-w-full truncate text-xl font-bold leading-tight text-ink">
+                {speed ? formatSpeed(speed.rx_bps) : '\u2014'}
               </p>
-              <p className="flex items-center gap-1.5 text-base leading-none">
-                <IUpload size={14} className="shrink-0 text-accent" />
-                <span className="truncate">{speed ? formatSpeed(speed.tx_bps) : '\u2014'}</span>
-              </p>
+              <p className="label">{t('Download')}</p>
             </div>
-            <p className="tnum mt-3 truncate font-mono text-caption text-ink3">
-              {t('Peak down {speed}', { speed: speed && speed.max_rx_bps > 0 ? formatSpeed(speed.max_rx_bps) : '\u2014' })}
-            </p>
+            <div className="flex min-w-0 flex-col items-center gap-1.5 pl-3 text-center">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/15 text-accent" aria-hidden="true">
+                <IUpload size={15} />
+              </span>
+              <p className="tnum max-w-full truncate text-xl font-bold leading-tight text-ink">
+                {speed ? formatSpeed(speed.tx_bps) : '\u2014'}
+              </p>
+              <p className="label">{t('Upload')}</p>
+            </div>
           </div>
+          <p className="tnum mt-3 border-t border-line/10 pt-3 text-center text-meta text-ink3">
+            {t('Peak down {speed}', { speed: speed && speed.max_rx_bps > 0 ? formatSpeed(speed.max_rx_bps) : '\u2014' })}
+          </p>
+        </section>
 
-          <div className="col-span-3 bg-band p-4 sm:col-span-2 xl:col-span-1">
+        <div className="grid grid-cols-2 gap-3">
+          <section className="min-w-0 rounded-panel bg-surface p-4" aria-label={t('Mode')}>
             <p className="label">{t('Mode')}</p>
-            <p className="tnum mt-2 font-mono text-2xl font-medium leading-none text-ink">{mode}</p>
-            <p className="mt-1.5 text-meta text-ink2">
+            <p className="tnum mt-1.5 text-[28px] font-bold leading-none text-ink">{mode}</p>
+            <p className="mt-2 text-meta text-ink2">
               {reported === 1 ? t('{n} carrier reported', { n: reported }) : t('{n} carriers reported', { n: reported })}
             </p>
             {reported > 0 && (
@@ -164,23 +176,34 @@ export default function HomePage() {
               {totalBw <= 0 && <span className="text-caption text-ink3">{t('No bandwidth reported')}</span>}
             </div>
             {totalBw > 0 && <p className="mt-1 text-caption text-ink3">{t('Sum of reported carriers')}</p>}
-          </div>
+          </section>
 
-          <div className="col-span-3 bg-band p-4 sm:col-span-2 xl:col-span-1">
+          <section className="min-w-0 rounded-panel bg-surface p-4" aria-label={t('Battery')}>
             <p className="label flex items-center gap-1">
               {t('Battery')} {battery?.charging && <IBolt size={12} className="text-warn" />}
             </p>
-            <p className="tnum mt-2 font-mono text-2xl font-medium leading-none text-ink">
+            <p
+              className={`tnum mt-1.5 text-[28px] font-bold leading-none ${
+                battery?.percent != null && battery.percent <= 20 && !battery.charging ? 'text-danger' : 'text-ink'
+              }`}
+            >
               {battery?.percent != null ? `${battery.percent}%` : '\u2014'}
             </p>
-            <p className="mt-1.5 text-meta text-ink2">{batteryState(battery)}</p>
-            <p className="tnum mt-3 truncate font-mono text-caption text-ink3">
+            {battery?.percent != null && (
+              <Meter
+                pct={battery.percent}
+                tone={battery.charging ? 'bg-ok' : battery.percent <= 20 ? 'bg-danger' : 'bg-ink3'}
+                className="mt-3"
+              />
+            )}
+            <p className="mt-2 text-meta text-ink2">{batteryState(battery)}</p>
+            <p className="tnum mt-1 truncate text-caption text-ink3">
               {battery?.voltage_mv ? `${(battery.voltage_mv / 1000).toFixed(2)} V` : '\u2014'}
               {battery?.temperature_c != null ? ` · ${battery.temperature_c.toFixed(1)}°C` : ''}
             </p>
-          </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       {/* Radio details */}
       {signal && (signal.lte_carriers.length > 0 || signal.nr_carriers.length > 0) && (

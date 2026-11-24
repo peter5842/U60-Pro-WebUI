@@ -173,7 +173,7 @@ function GroupCard({
   const nowLabel = nowGroup?.now ? `${group.now} → ${nowGroup.now}` : (group.now ?? '—')
 
   return (
-    <section className="rounded-panel border border-line/8 bg-surface">
+    <section className="rounded-panel bg-surface">
       <header className="flex items-center justify-between gap-2 px-4 py-2.5">
         <button
           type="button"

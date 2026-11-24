@@ -176,7 +176,7 @@ export default function SettingsTab({ status }: { status: PollResult<ProxyStatus
                 href={panelLink(s.panel) ?? s.panel.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center rounded-ctl bg-accent px-3 py-1.5 text-body font-semibold text-white hover:opacity-90"
+                className="inline-flex items-center rounded-ctl bg-accentfill px-3.5 py-2 text-sm font-semibold text-onaccent hover:brightness-110"
               >
                 {t('Open zashboard')}
               </a>

@@ -64,7 +64,7 @@ export function Tabs<T extends string>({
 
   return (
     <div
-      className="no-scrollbar flex gap-5 overflow-x-auto border-b border-line/8"
+      className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 py-0.5"
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
@@ -91,8 +91,8 @@ export function Tabs<T extends string>({
             tabIndex={t.id === stopId ? 0 : -1}
             onFocus={() => setFocusId(t.id)}
             onClick={() => onChange(t.id)}
-            className={`focus-inset -mb-px inline-flex shrink-0 items-center justify-center whitespace-nowrap border-b-2 pb-2 pt-1 text-body font-semibold transition-colors coarse:min-h-11 coarse:min-w-11 coarse:py-0 ${
-              selected ? 'border-accent text-ink' : 'border-transparent text-ink3 hover:text-ink'
+            className={`focus-inset inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-chip px-4 text-sm font-semibold transition-colors coarse:min-h-11 coarse:min-w-11 ${
+              selected ? 'bg-surface text-ink' : 'text-ink2 hover:text-ink'
             }`}
           >
             {t.label}

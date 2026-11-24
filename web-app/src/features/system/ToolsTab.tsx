@@ -231,7 +231,7 @@ function AtConsole() {
 
       <div
         ref={outputRef}
-        className="mb-3 h-72 overflow-y-auto rounded-ctl border border-line/8 bg-surface2/50 p-3 font-mono text-meta"
+        className="mb-3 h-72 overflow-y-auto rounded-ctl bg-surface2 p-3 font-code text-meta"
       >
         {history.length === 0 && (
           <p className="text-ink3">{t('No commands sent yet. Try: AT, ATI, AT+COPS?, AT+CSQ, AT+CGDCONT?')}</p>

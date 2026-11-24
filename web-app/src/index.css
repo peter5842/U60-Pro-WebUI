@@ -2,71 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Hallmark · genre: modern-minimal · theme: Cobalt (app-adapted) · macrostructure: readout band + panels
- * design-system: design.md · designed-as-app · tone: technical instrument panel
- * anchor hue: cobalt oklch(55% .20 258) · paper: cool near-white / graphite dark */
+/* Theme: Night (design.md) · native-app grouped · dark-first: pure black page, raised grey cards,
+ * one system face, colour only for status. No webfonts: the system UI face costs zero bytes. */
 
-/* Self-hosted Latin subsets only — the dashboard is served offline from the device. */
-@font-face {
-  font-family: 'Space Grotesk';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 300 700;
-  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
-}
-@font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
-}
-
-/* Colours are OKLCH (see design.md) stored as sRGB channels for Tailwind's <alpha-value>. */
+/* sRGB channels for Tailwind's <alpha-value>. Contrast figures are in design.md § Colour and § Focus. */
 :root {
-  --bg: 243 245 248;
-  --surface: 252 253 254;
-  --surface-2: 236 239 243;
-  --line: 25 32 41;
-  --text: 25 32 41;
-  --text-2: 71 78 87;
-  --text-3: 100 105 113;
-  --accent: 7 107 227;
-  --ok: 10 126 58;
+  --bg: 242 242 247;
+  --surface: 255 255 255;
+  --surface-2: 236 236 241;
+  --line: 60 60 67;
+  --text: 0 0 0;
+  --text-2: 60 60 67;
+  --text-3: 100 100 105;
+  --accent: 0 102 214;
+  --accent-fill: 0 102 214;
+  --ok: 28 122 50;
   --warn: 169 90 0;
-  --danger: 201 47 51;
-  --nr: 133 61 194;
-  --on-accent: 252 253 254;
-  --scrim: 11 14 20;
-  /* Graphite readout band — the page's one dark beat in light mode */
-  --band: 22 27 34;
-  --band-ink: 236 239 242;
-  --band-ink-2: 165 171 180;
-  --band-line: 236 239 242;
-  --band-accent: 86 159 255;
+  --danger: 215 0 21;
+  --danger-fill: 215 0 21;
+  --nr: 137 68 171;
+  --on-accent: 255 255 255;
+  --scrim: 0 0 0;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: 11 14 20;
-  --surface: 18 22 28;
-  --surface-2: 28 33 40;
-  --line: 227 232 239;
-  --text: 232 235 241;
-  --text-2: 172 178 186;
-  --text-3: 135 141 149;
-  --accent: 86 159 255;
-  --ok: 93 200 121;
-  --warn: 245 174 75;
-  --danger: 242 113 106;
-  --nr: 187 138 239;
-  --on-accent: 11 14 20;
+  --bg: 0 0 0;
+  --surface: 28 28 30;
+  --surface-2: 44 44 46;
+  --line: 235 235 245;
+  --text: 245 245 247;
+  --text-2: 174 174 178;
+  --text-3: 152 152 157;
+  --accent: 10 132 255;
+  --accent-fill: 0 102 230;
+  --ok: 48 209 88;
+  --warn: 255 214 10;
+  --danger: 255 69 58;
+  --danger-fill: 215 0 21;
+  --nr: 191 90 242;
+  --on-accent: 255 255 255;
   --scrim: 0 0 0;
-  --band: 27 34 45;
-  --band-ink: 236 239 242;
-  --band-ink-2: 172 178 186;
-  --band-line: 236 239 242;
-  --band-accent: 86 159 255;
   color-scheme: dark;
 }
 
@@ -95,37 +71,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Mono UPPERCASE label — the machine-readout voice (design.md § Typography).
+/* Label (design.md § Typography): 13 px, sentence case, --text-3.
    In the components layer so colour utilities (text-accent, text-nr…) override it. */
 @layer components {
   .label {
-    font-family: theme('fontFamily.mono');
-    font-size: theme('fontSize.caption');
-    line-height: 1rem;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
     color: rgb(var(--text-3));
   }
 }
 
-/* Graphite readout band (design.md § Macrostructure). Re-scopes the dark palette so every
-   utility inside it — text-ok, label, Chip, SignalBars — stays legible in both themes. */
-@layer components {
-  .band {
-    --surface: var(--band);
-    --line: var(--band-line);
-    --text: var(--band-ink);
-    --text-2: var(--band-ink-2);
-    --text-3: 135 141 149;
-    --accent: var(--band-accent);
-    --ok: 93 200 121;
-    --warn: 245 174 75;
-    --danger: 242 113 106;
-    --nr: 187 138 239;
-    background-color: rgb(var(--band));
-    color: rgb(var(--band-ink));
-  }
+/* The readout face is the system font with tabular figures (design.md § Typography). */
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -142,9 +101,8 @@ body {
   background: rgb(var(--accent) / 0.2);
 }
 
-/* Focus (design.md § Focus): 2 px solid accent, 2 px offset, instant. Opaque on purpose — the
-   old 55 %-opacity ring measured 2.2–2.9:1. Inside .band --accent is re-scoped, so it follows.
-   The gap (offset) is what separates the ring from a filled accent/danger control. */
+/* Focus (design.md § Focus): 2 px solid accent, 2 px offset, instant. The gap (offset) is what
+   separates the ring from a filled accent/danger control. */
 :focus-visible {
   outline: 2px solid rgb(var(--accent));
   outline-offset: 2px;

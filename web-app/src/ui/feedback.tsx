@@ -100,8 +100,8 @@ export function Toaster() {
       <div
         key={item.id}
         data-toast={item.kind}
-        className={`pointer-events-auto mt-1.5 flex max-w-sm items-center gap-2 rounded-ctl border py-1 pl-3 pr-1 text-body font-medium shadow-sm ${
-          item.kind === 'ok' ? 'border-ok/25 bg-surface text-ink' : 'border-danger/30 bg-surface text-danger'
+        className={`pointer-events-auto mt-1.5 flex max-w-sm items-center gap-2 rounded-panel border py-1 pl-3.5 pr-1 text-body font-medium shadow-lg dark:bg-surface2 ${
+          item.kind === 'ok' ? 'border-transparent bg-surface text-ink' : 'border-danger/40 bg-surface text-danger'
         }`}
       >
         {item.kind === 'ok' ? <ICheck size={15} className="shrink-0 text-ok" /> : <IAlert size={15} className="shrink-0" />}
@@ -123,7 +123,7 @@ export function Toaster() {
     ))
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center px-4 lg:bottom-6">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center px-4 lg:bottom-6">
       <div role="status" aria-live="polite" aria-atomic="false" data-toast-region="polite" className="flex w-full flex-col items-center">
         {render(items.filter((t) => t.kind === 'ok'))}
       </div>
@@ -281,15 +281,15 @@ export function ConfirmHost() {
           'max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left))',
       }}
     >
-      <div className="w-full max-w-sm rounded-panel border border-line/12 bg-surface p-4">
-        <h2 id={titleId} className="font-display text-sm font-semibold text-ink">
+      <div className="w-full max-w-sm rounded-panel bg-surface p-5 shadow-2xl">
+        <h2 id={titleId} className="text-[17px] font-semibold text-ink">
           {opts.title}
         </h2>
         {hasDesc && (
           <div id={descId} className="mt-1.5 space-y-2.5 text-body leading-relaxed text-ink2">
             {opts.body && <p>{opts.body}</p>}
             {opts.details && opts.details.length > 0 && (
-              <dl className="space-y-1 rounded-ctl border border-line/8 bg-surface2 px-3 py-2 font-mono text-meta">
+              <dl className="space-y-1 rounded-ctl bg-surface2 px-3 py-2 font-mono text-meta">
                 {opts.details.map((d) => (
                   <div key={d.label} className="flex justify-between gap-3">
                     <dt className="shrink-0 text-ink3">{d.label}</dt>

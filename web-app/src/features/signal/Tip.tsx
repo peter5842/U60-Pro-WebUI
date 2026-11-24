@@ -106,7 +106,7 @@ export function Tip({ text, children, className = '' }: { text: string; children
         type="button"
         aria-describedby={descId}
         aria-expanded={open}
-        className={`inline-flex cursor-help items-center justify-center rounded-chip underline decoration-dotted underline-offset-2 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] coarse:min-h-11 coarse:min-w-11 ${className}`}
+        className={`inline-flex cursor-help items-center justify-start rounded-chip underline decoration-dotted underline-offset-2 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] coarse:min-h-11 coarse:min-w-11 ${className}`}
         onPointerEnter={(e) => {
           if (e.pointerType === 'touch') return
           window.clearTimeout(leaveTimer.current)

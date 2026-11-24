@@ -8,52 +8,57 @@ file; change the system here first, never per screen. Tokens live in
 ## Brief
 - **Audience:** the device owner, technically fluent, usually on a phone next to the hotspot; sometimes a desktop over USB-C.
 - **Use:** glance at link health (signal, carriers, throughput, battery), occasionally change radio, Wi-Fi or modem settings.
-- **Tone:** technical — an instrument panel, calm and precise. Not a marketing page.
+- **Tone:** a native phone app — calm, legible at arm's length, colour only where it carries status.
 
 ## Genre and theme
-- Genre: **modern-minimal**. Theme: **Cobalt**, adapted for an app (no reveals, no code hero, no ⌘K palette).
-- One light theme and one graphite dark theme; both follow the OS by default (Auto / Light / Dark in System → Settings).
+- Genre: **native-app grouped**. Theme: **Night**, modelled on the owner's reference (openu60's iOS app): a pure black page, raised grey cards with large radii, one system typeface, colour reserved for status, a floating capsule tab bar.
+- Dark is the primary design; light is the grouped-paper variant of the same system (grey page, white cards). Both follow the OS by default (Auto / Light / Dark in System → Settings).
+- Adopted 2026-11-24, replacing the Cobalt instrument-panel system (graphite readout band, mono UPPERCASE labels, 10/6/4 radii, underline tabs).
 
 ## Macrostructure (app pages)
-- **Readout band + panels.** Home opens with one graphite *readout band* (the page's single dark beat in light mode): large mono readouts separated by hairlines. Everything else is hairline-bordered panels on cool paper.
-- Group pages: title (desktop only — the phone header already names the group), one-line subtitle, underline tabs, then panels.
+- **Status row, large title, cards.** On a phone the top bar carries only status: a connection pill (dot + mode) and a freshness pill ("3 s ago"), plus the theme button. The group title follows as a large title that scrolls with the page. On desktop the sidebar names the app and the page renders its own title.
+- **Cards, not a band.** Content sits in borderless cards on the page colour, 12 px apart. Home opens with the signal card, whose big coloured RSRP readout is the one bold element of the app; smaller stats sit in two-up tiles.
+- Group pages: large title, one-line subtitle, pill tabs, then cards.
 - Tables collapse to stacked rows below `sm`. Nothing scrolls sideways on a phone.
 
 ## Colour
-All values are OKLCH, stored as sRGB channels for Tailwind's `<alpha-value>`.
+Stored as sRGB channels for Tailwind's `<alpha-value>`.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--bg` | oklch(97% .005 250) | oklch(16.5% .012 260) | page paper |
-| `--surface` | oklch(99.3% .002 250) | oklch(20% .014 260) | panels |
-| `--surface-2` | oklch(95.2% .006 252) | oklch(24.5% .016 260) | wells, hovers, tracks |
-| `--line` | ink | oklch(93% .01 255) | hairlines, used at /6–/15 |
-| `--text` | oklch(24% .02 258) | oklch(94% .008 255) | ink |
-| `--text-2` | oklch(42% .018 257) | oklch(76% .014 257) | secondary |
-| `--text-3` | oklch(52% .014 257) | oklch(64% .014 257) | labels, meta (≥ 5:1) |
-| `--accent` | oklch(55% .20 258) | oklch(70% .16 256) | the one cobalt signal; LTE |
-| `--nr` | oklch(52% .20 305) | oklch(72% .15 305) | 5G NR only |
-| `--ok` / `--warn` / `--danger` | status, never decoration |
-| `--band*` | graphite readout band + its ink and accent |
+| `--bg` | 242 242 247 | 0 0 0 | page |
+| `--surface` | 255 255 255 | 28 28 30 | cards, tab bar |
+| `--surface-2` | 236 236 241 | 44 44 46 | wells, tracks, selected pill, hovers |
+| `--line` | 60 60 67 | 235 235 245 | separators, used at /8–/15 |
+| `--text` | 0 0 0 | 245 245 247 | ink |
+| `--text-2` | 60 60 67 | 174 174 178 | secondary |
+| `--text-3` | 100 100 105 | 152 152 157 | labels, meta (≥ 4.5:1 on every surface) |
+| `--accent` | 0 102 214 | 10 132 255 | the one blue: links, active nav, focus ring, LTE |
+| `--accent-fill` | 0 102 214 | 0 102 230 | solid primary buttons (white text ≥ 5:1) |
+| `--nr` | 137 68 171 | 191 90 242 | 5G NR only |
+| `--ok` / `--warn` / `--danger` | 28 122 50 / 169 90 0 / 215 0 21 | 48 209 88 / 255 214 10 / 255 69 58 | status, never decoration |
+| `--danger-fill` | 215 0 21 | 215 0 21 | solid danger buttons |
 
-Rules: accent covers < 5 % of any view — active nav, primary button, focus ring, LTE marks. No gradients, glass, glows or drop shadows beyond `shadow-sm` on the active segmented option. Pure `#fff` / `#000` are banned.
+Rules: blue covers < 5 % of any view. Status colours mark ratings, states and directions (download green, upload blue), never decoration. No gradients or glows. The floating tab bar is the only translucent surface (`backdrop-blur`); cards are opaque. Pure black is the dark page; pure white is the light card.
 
 ## Typography
-- **Display:** Space Grotesk (variable, Latin subset, self-hosted) — page titles, panel titles, readout units. Weight 600, tracking −0.01em. Always roman.
-- **Body:** system UI stack — zero bytes, native on every phone.
-- **Mono:** JetBrains Mono (variable, Latin subset, self-hosted) — every measured value (dBm, Mbps, %, GB), identifiers (IP, MAC, PCI, ARFCN), and *labels*.
-- **Labels:** mono, UPPERCASE, 11 px, `0.06em` tracking, `--text-3` — the machine-readout voice. Only on metric/field/table-column labels, never above section headings.
-- **Scale:** `caption` 11 px · `meta` 12 px · `body` 13 px · `sm` 14 px · `xl`/`2xl`/`4xl` for titles and readouts. No arbitrary pixel sizes; nothing below 11 px.
+- **One family: the system UI face** (SF Pro on Apple devices, Roboto on Android, Segoe UI on Windows) — zero bytes, native everywhere. No webfonts.
+- **Large title:** 30 px bold, tracking −0.02em. **Card title:** 17 px semibold. **Readouts:** semibold with tabular figures (`tnum`), sizes `xl`–`5xl`.
+- **Labels:** 13 px regular `--text-3`, sentence case (`.label`). No uppercase, no tracking.
+- `font-mono` is the **readout face**: the same system font with tabular figures, used for measured values and identifiers (dBm, Mbps, IP, MAC, PCI). `font-code` is a true monospace, only for raw text a person reads character by character: the AT console and config/log dumps.
+- **Scale:** `caption` 11 px · `meta` 12 px · `body` 13 px · `sm` 14 px · `base` 15–16 px · `xl`/`2xl`/`3xl`/`5xl` for titles and readouts. Nothing below 11 px.
 
 ## Shape and space
-- Radii: panels 10 px (`rounded-panel`), controls 6 px (`rounded-ctl`), chips 4 px (`rounded-chip`).
-- Hairlines do the work: 1 px `line/8` borders; dividers `line/6`.
-- Spacing: Tailwind's 4-pt scale; panels `p-4`, gaps `3`.
+- Radii: cards 16 px (`rounded-panel`), controls 10 px (`rounded-ctl`), chips and pills fully round (`rounded-chip`).
+- Cards have no border; separators inside them are 1 px `line/10`.
+- Spacing: Tailwind's 4-pt scale; cards `p-4`, gaps `3`.
 
 ## Controls
-- **Primary button:** solid accent, 6 px, one per view. Others: hairline outline or ghost. Danger is solid danger and always behind a confirm.
-- **Tabs:** underline tabs — ink label + 2 px accent underline when active. Semantics in § Selection.
-- **Nav:** desktop sidebar with a hairline edge; phones get a bottom bar whose active item shows a 2 px accent rule on top.
+- **Primary button:** solid `--accent-fill`, white text, one per view. Secondary: tinted (`accent/12` fill, accent text). Others: ghost. Danger is solid `--danger-fill` and always behind a confirm.
+- **Tabs:** pill tabs — the active tab is a `surface-2` capsule with ink text; inactive tabs are `--text-2`. Semantics in § Selection.
+- **Segmented:** iOS-style track (`surface-2`) with the selected option on a raised `surface` pill.
+- **Chips:** fully round, tinted fill, no border, sans semibold. RAT badges (LTE / 5G SA) use the tinted chip in their colour.
+- **Nav:** desktop sidebar on the card colour; phones get a floating capsule tab bar inset 12 px from the edges, whose active item sits in a `surface-2` capsule with an accent icon.
 - Clickable labels never wrap (`whitespace-nowrap`).
 
 ## Motion and microinteractions
@@ -64,22 +69,18 @@ Rules: accent covers < 5 % of any view — active nav, primary button, focus rin
 
 ## Focus
 One treatment for every focusable element, set once in `src/index.css` (`:focus-visible`): **2 px solid `--accent`, 2 px offset, instant, no layout shift.** Fields keep their `focus:border-accent` but never `outline-none`.
-- The 2 px offset is part of the rule. Accent against its own fill is 1.0:1, so the gap — which shows the parent surface — is what separates ring from a filled primary/danger button. Never use zero offset on a filled control.
-- Unfilled controls inside an `overflow` container (tab strip, bottom nav) use `.focus-inset` (offset −2 px) so the ring is not clipped.
-- Inside `.band` the tokens are re-scoped, so the ring becomes `--band-accent` automatically. Do not hard-code a ring colour.
+- The 2 px offset is part of the rule. The gap — which shows the parent surface — is what separates the ring from a filled primary/danger button. Never use zero offset on a filled control.
+- Unfilled controls inside an `overflow` container (tab strip, tab bar) use `.focus-inset` (offset −2 px) so the ring is not clipped.
 - Compound controls (switch) draw the ring on the visible track, not on the larger touch hit area.
 
 Contrast of the ring against what it touches (WCAG relative luminance of the stored sRGB channels; need ≥ 3:1):
 
 | Ring on | Light | Dark |
 |---|---|---|
-| `--bg` | 4.55 | 7.17 |
-| `--surface` | 4.88 | 6.74 |
-| `--surface-2` | 4.31 | 6.01 |
-| graphite readout band (`--band-accent` on `--band`) | 6.42 | 5.94 |
-| filled accent / danger button (ring sits in the 2 px gap on the parent surface; against the fill itself 1.0 / 1.07 light, 1.0 / 1.06 dark) | via gap | via gap |
-
-The old 55 %-opacity ring measured 2.2–2.9:1 and is gone. `--text` as ring colour was rejected: 2.25:1 against the dark accent button and 1.05:1 on the light-mode band.
+| `--bg` | 4.86 | 5.76 |
+| `--surface` | 5.42 | 4.66 |
+| `--surface-2` | 4.61 | 3.82 |
+| filled accent / danger button | via gap | via gap |
 
 ## Touch targets
 Under `(pointer: coarse)` every interactive control has a hit area of **≥ 44 × 44 CSS px** (Tailwind variant `coarse:`): buttons (both sizes), tabs, segmented items, toggle chips, switches, nav items, icon-only buttons, toast/alert dismiss. Fine pointers keep the compact sizes (button 32/36 px, switch 24 × 40).
@@ -129,4 +130,4 @@ Under `(pointer: coarse)` every interactive control has a hit area of **≥ 44 �
 - Raw readings keep the firmware's value and units; a rating never alters or hides one.
 
 ## What every screen must share
-The mark, the three faces, the token palette, the 10/6/4 radii, underline tabs, mono labels, and the rule that numbers are mono.
+The mark, the one system face, the token palette, the 16/10/round radii, borderless cards on the page colour, pill tabs, sentence-case labels, and the rule that numbers use tabular figures.
