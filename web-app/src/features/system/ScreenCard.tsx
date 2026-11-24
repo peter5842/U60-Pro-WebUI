@@ -207,7 +207,7 @@ export default function ScreenCard() {
             </div>
             <div className="space-y-1.5">
               <p className="label">{t('Theme')}</p>
-              <Segmented<ScreenTheme> label={t('Theme')} options={THEME_OPTIONS} value={cur.theme} onChange={(v) => set({ theme: v })} disabled={!!busy} wrap />
+              <Segmented<ScreenTheme> label={t('Screen theme')} options={THEME_OPTIONS} value={cur.theme} onChange={(v) => set({ theme: v })} disabled={!!busy} wrap />
             </div>
             <Row label={t('Two-finger hold listener')} value={s.gesture_listener ? t('On') : t('Off')} />
             {dirty && (

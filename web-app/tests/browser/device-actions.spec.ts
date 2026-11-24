@@ -362,8 +362,14 @@ test.describe('USB boot default and powerbank', () => {
 test.describe('Settings: theme', () => {
   test('the theme control is a named radio group', async ({ page }) => {
     await openApp(page, { group: 'system', tab: 'Settings' })
-    const group = page.getByRole('radiogroup', { name: 'Theme' })
+    const group = page.getByRole('radiogroup', { name: 'Theme', exact: true })
     await expect(group.getByRole('radio')).toHaveText(['Auto', 'Light', 'Dark'])
+  })
+
+  test('the LCD screen theme is a separate group with its own name', async ({ page }) => {
+    await openApp(page, { group: 'system', tab: 'Settings' })
+    const group = page.getByRole('radiogroup', { name: 'Screen theme', exact: true })
+    await expect(group.getByRole('radio')).toHaveText(['Green', 'Amber', 'Cyan'])
   })
 })
 

@@ -289,6 +289,7 @@ export function registerDefaults(agent: MockAgent) {
   get('/api/logger/signal/status', fx.loggerStatus())
   get('/api/logger/connection/status', fx.loggerStatus())
   get('/api/at/port', fx.atPort())
+  get('/api/screen', fx.screen())
   // CSV downloads: the client accepts the JSON envelope form.
   get('/api/logger/signal/download', { csv: fx.signalLogCsv() })
   get('/api/logger/connection/download', { csv: fx.connectionLogCsv() })

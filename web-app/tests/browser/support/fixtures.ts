@@ -590,6 +590,19 @@ export function top(over?: Json): Json {
 
 export const atPort = (over?: Json): Json => merge({ port: '/dev/at_mdm0', available: true }, over)
 
+/** Geek screen status (`GET /api/screen`): installed, stock UI on the LCD. */
+export function screen(over?: Json): Json {
+  return merge(
+    {
+      installed: true,
+      session: { state: 'idle', owner: null, reason: null, stock_ui: true, parked: false, version: '0.1.0' },
+      settings: { brightness: 160, idle_secs: 120, idle_action: 'stock', theme: 'green', scanlines: true, start_page: 'home', gesture: true, auto_open: 'off' },
+      gesture_listener: true,
+    },
+    over,
+  )
+}
+
 /** Logger status (signal and connection loggers share this shape). */
 export function loggerStatus(over?: Json): Json {
   return merge(

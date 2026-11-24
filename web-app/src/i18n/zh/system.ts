@@ -166,6 +166,7 @@ export const system: Record<string, string> = {
   // Settings: appearance and connection
   'Appearance': '外观',
   'Theme': '主题',
+  'Screen theme': '屏幕主题',
   'Auto': '自动',
   'Light': '浅色',
   'Dark': '深色',
