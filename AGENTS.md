@@ -35,7 +35,7 @@ A custom control plane for the **ZTE U60 Pro (MU5250)** 5G hotspot:
    - `scripts/research/` is quarantined exploit tooling. Never run it.
    - Always `sh -n /etc/rc.local` after any rc.local edit.
 2. **[web-app/design.md](web-app/design.md)** before any dashboard UI change.
-   It is a locked design system (Cobalt). Amend design.md instead of overriding
+   It is a locked design system (Night). Amend design.md instead of overriding
    it per screen.
 3. **Mirror stock firmware behaviour.** When the agent diverges from stock and
    that causes a regression, prefer a narrow passive guard that defers to

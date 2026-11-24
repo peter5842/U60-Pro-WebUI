@@ -21,7 +21,7 @@ const shots = [
 ]
 
 const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, locale: 'zh-CN', colorScheme: 'light' })
+const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, locale: 'zh-CN', colorScheme: 'dark' })
 await page.goto(base)
 await page.getByLabel('密码').fill('demo')
 await page.getByRole('button', { name: '登录' }).click()
